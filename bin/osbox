@@ -236,11 +236,11 @@ def main():
                 print("- Warning: Extra podman arguments are ignored when starting an existing container, stop container first to apply.")
             if not is_cont_alive(tag):
                 podman.start()
-            podman.enter()
+            podman.enter(check=False)
             return
 
         podman.run()
-        podman.enter()
+        podman.enter(check=False)
 
     elif args.action == "stop":
         if is_cont_exists(tag):
