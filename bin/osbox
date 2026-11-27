@@ -153,6 +153,12 @@ def is_cont_alive(tag):
         capture_output=True, check=False, text=True
     ).stdout.strip("\n'") == "true"
 
+def is_img_exist(tag):
+    return subprocess.run(
+        ["podman", "image", "exists", tag],
+        capture_output=True, check=False
+    ).returncode == 0
+
 def load_config(cfg_path) -> dict:
     with open(cfg_path, "rb") as f:
         return tomlkit.load(f)
@@ -170,7 +176,7 @@ def ask_yn(question, default = False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["enter", "stop", "rm"], help="Action to perform")
+    parser.add_argument("action", choices=["enter", "stop", "rm", "rmi"], help="Action to perform")
     parser.add_argument("tag", help="Container name")
     parser.add_argument(
         "-e", "--ephemeral", action="store_true",
@@ -259,6 +265,15 @@ def main():
                 podman.rm("-f")
         else:
             print(f"- Container {tag} does not exist.")
+
+    elif args.action == "rmi":
+        if is_img_exist(tag):
+            rmi = ask_yn(f"Remove image '{tag}'?", False)
+            if rmi:
+                subprocess.run(["podman", "rmi", "-f", tag], check=True)
+                subprocess.run(["rm", "-rf", f"{str(CONFIG / tag)}.toml"], check=False)
+        else:
+            print(f"- Image {tag} does not exist.")
 
 if __name__ == "__main__":
     main()
