@@ -30,29 +30,29 @@ class PodmanBridge:
     def add_args(self, *args):
         self.run_args += list(args)
 
-    def run(self, *extra_args):
+    def run(self, *extra_args, check=True, stdout=None):
         args = ["podman", "run"] + self.run_args + list(extra_args) + [self.tag]
-        subprocess.run(args, check=True)
+        subprocess.run(args, check=check, stdout=stdout)
 
-    def start(self, *extra_args):
+    def start(self, *extra_args, check=True, stdout=None):
         args = ["podman", "start"] + list(extra_args) + [self.tag]
-        subprocess.run(args, check=True)
+        subprocess.run(args, check=check, stdout=stdout)
 
-    def enter(self, shell="/bin/bash", extra_args=[]):
+    def enter(self, shell="/bin/bash", extra_args=[], check=True, stdout=None):
         args = ["podman", "exec", "-it"] + extra_args + [self.tag, shell]
-        subprocess.run(args, check=True)
+        subprocess.run(args, check=check, stdout=stdout)
 
-    def stop(self, *extra_args):
+    def stop(self, *extra_args, check=True, stdout=None):
         args = ["podman", "stop"] + list(extra_args) + [self.tag]
-        subprocess.run(args, check=True)
+        subprocess.run(args, check=check, stdout=stdout)
 
-    def rm(self, *extra_args):
+    def rm(self, *extra_args, check=True):
         args = ["podman", "rm"] + list(extra_args) + [self.tag]
-        subprocess.run(args, check=True)
+        subprocess.run(args, check=check)
 
-    def exec(self, *commands, extra_args=[]):
+    def exec(self, *commands, extra_args=[], check=True):
         args = ["podman", "exec"] + extra_args + [self.tag] + list(commands)
-        subprocess.run(args, check=True)
+        subprocess.run(args, check=check)
 
 def setup_display():
     args = []
@@ -216,16 +216,16 @@ def main():
 
             # sync container home to host home on first run
             if not home_init.is_file():
-                print("- First time initializing home directory for {tag}. Setting up...")
+                print(f"- First time initializing home directory for {tag}. Setting up...")
                 podman.add_args("-v", f"{home_path}:/run/host:Z")
-                podman.run()
-                podman.start()
+                podman.run(stdout=subprocess.DEVNULL)
+                podman.start(stdout=subprocess.DEVNULL)
                 podman.exec(
                     "cp", "-rf", f"/home/{USER}/.", "/run/host/",
                     extra_args=["-u", "root"]
                 )
                 home_init.touch()
-                podman.stop("-t", "0")
+                podman.stop("-t", "0", stdout=subprocess.DEVNULL)
                 del podman.run_args[-2:]
             podman.add_args("-v", f"{home_path}:/home/{USER}:Z")
             print(f"- Mounting {home_path} as /home/{USER}")
