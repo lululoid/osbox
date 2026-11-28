@@ -253,13 +253,14 @@ def main():
         podman.add_args(*setup_terminal())
         podman.add_args(*podman_args)
 
-        # TODO: default home to .osboxes if config does not provide
-        # support custom path as well
-        cont_home = config.get("home")
-        if cont_home and not is_cont_alive(tag):
-            home_path = Path(HOME_CONT / tag)
-            cont_local = Path(home_path / ".local/share/osboxes")
-            home_init = Path(cont_local / ".home_init")
+        if not is_cont_alive(tag):
+            cust_home = config.get("home", "")
+            if Path(cust_home).is_absolute():
+                home_path = cust_home
+            else:
+                home_path = Path(HOME_CONT / tag)
+            cont_local = Path(home_path) / ".local/share/osboxes"
+            home_init = Path(cont_local) / ".home_init"
             cont_local.mkdir(parents=True, exist_ok=True)
 
             # sync container home to host home on first run
