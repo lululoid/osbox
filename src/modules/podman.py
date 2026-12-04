@@ -1,8 +1,12 @@
+from pathlib import Path
 import subprocess
 
 
 class PodmanBridge:
-    def __init__(self, tag: str) -> None:
+    def __init__(self, tag: str, prefix: list[str] | None = None) -> None:
+        if prefix is None:
+            prefix = []
+        self.prefix = prefix
         self.tag = tag
         self.run_args: list[str] = []
 
@@ -22,13 +26,19 @@ class PodmanBridge:
     def run(
         self, *extra_args: str, check: bool = True, stdout: int | None = None
     ) -> None:
-        args = ["podman", "run"] + self.run_args + list(extra_args) + [self.tag]
+        args = (
+            self.prefix
+            + ["podman", "run"]
+            + self.run_args
+            + list(extra_args)
+            + [self.tag]
+        )
         subprocess.run(args, check=check, stdout=stdout)
 
     def start(
         self, *extra_args: str, check: bool = True, stdout: int | None = None
     ) -> None:
-        args = ["podman", "start"] + list(extra_args) + [self.tag]
+        args = self.prefix + ["podman", "start"] + list(extra_args) + [self.tag]
         subprocess.run(args, check=check, stdout=stdout)
 
     def enter(
@@ -39,33 +49,35 @@ class PodmanBridge:
         stdout: int | None = None,
     ) -> None:
         extra_args = extra_args or []
-        args = ["podman", "exec", "-it"] + extra_args + [self.tag, shell]
+        args = self.prefix + ["podman", "exec", "-it"] + extra_args + [self.tag, shell]
         subprocess.run(args, check=check, stdout=stdout)
 
     def stop(
         self, *extra_args: str, check: bool = True, stdout: int | None = None
     ) -> None:
-        args = ["podman", "stop"] + list(extra_args) + [self.tag]
+        args = self.prefix + ["podman", "stop"] + list(extra_args) + [self.tag]
         subprocess.run(args, check=check, stdout=stdout)
 
     def rm(self, *extra_args: str, check: bool = True) -> None:
-        args = ["podman", "rm"] + list(extra_args) + [self.tag]
+        args = self.prefix + ["podman", "rm"] + list(extra_args) + [self.tag]
         subprocess.run(args, check=check)
 
     def exec(
         self, *commands: str, extra_args: list[str] | None = None, check: bool = True
     ) -> None:
         extra_args = extra_args or []
-        args = ["podman", "exec"] + extra_args + [self.tag] + list(commands)
+        args = (
+            self.prefix + ["podman", "exec"] + extra_args + [self.tag] + list(commands)
+        )
         subprocess.run(args, check=check)
 
     def cp(
         self,
         src: str,
-        dest: str,
+        dest: str | Path,
         extra_args: list[str] | None = None,
         check: bool = True,
     ) -> None:
         extra_args = extra_args or []
-        args = ["podman", "cp"] + extra_args + [src, dest]
+        args = self.prefix + ["podman", "cp"] + extra_args + [src, dest]
         subprocess.run(args, check=check)

@@ -9,7 +9,7 @@ from modules.podman import PodmanBridge
 from pathlib import Path
 
 HOME = Path.home()
-DRY_RUN = True
+DRY_RUN = False
 WORKDIR = Path("/tmp/osbox")
 
 logger = logging.getLogger(Path(__file__).stem)
@@ -22,7 +22,7 @@ def export_app(app, tag):
     app_pattern = re.compile(rf"^Exec=.*{app}.*|^Name=.*{app}.*", re.IGNORECASE)
     desktop_files = []
     desktop_icons = []
-    podman_bridge = PodmanBridge(tag)
+    podman_bridge = PodmanBridge(tag, ["host-spawn"])
 
     if Path(app).is_file():
         desktop_files.append(Path(app).resolve())
@@ -165,6 +165,9 @@ def main():
     parser.add_argument(
         "-n", "--name", required=True, help="Name of the app or binary to export"
     )
+    parser.add_argument(
+        "-dr", "--dry-run", action="store_true", help="Enable dry run mode"
+    )
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
     parser.add_argument("tag", help="Tag of the container to export from")
     args = parser.parse_args()
@@ -176,6 +179,9 @@ def main():
 
     if args.verbose:
         logging.getLogger().setLevel(logging.DEBUG)
+    if args.dry_run:
+        global DRY_RUN
+        DRY_RUN = True
     if args.type == "app":
         export_app(args.name, args.tag)
 
