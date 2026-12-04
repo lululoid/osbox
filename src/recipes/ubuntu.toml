@@ -1,6 +1,5 @@
 tag = "ubuntu-work"
 image = "ubuntu:latest"
-home = "ubuntu-work"
 
 [ARG]
 USER = "sonia"
@@ -30,6 +29,7 @@ pkgs = [
   "dbus",
   "libcanberra-gtk3-module",
   "at-spi2-core",
+  "libglib2.0-bin",
 ]
 dev_pkgs = ["build-essential", "python3", "python3-pip", "golang-go"]
 

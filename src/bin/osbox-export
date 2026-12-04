@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+import argparse
+import os
+import re
+import subprocess
+import logging
+from modules.podman import PodmanBridge
+
+from pathlib import Path
+
+HOME = Path.home()
+DRY_RUN = True
+WORKDIR = Path("/tmp/osbox")
+
+logger = logging.getLogger(Path(__file__).stem)
+logging.basicConfig(level=logging.INFO)
+
+
+def export_app(app, tag):
+    XDG_DATA_DIRS = os.environ.get("XDG_DATA_DIRS")
+    appdirs = []
+    app_pattern = re.compile(rf"^Exec=.*{app}.*|^Name=.*{app}.*", re.IGNORECASE)
+    desktop_files = []
+    desktop_icons = []
+    podman_bridge = PodmanBridge(tag)
+
+    if Path(app).is_file():
+        desktop_files.append(Path(app).resolve())
+    elif XDG_DATA_DIRS is not None:
+        for dir_ in XDG_DATA_DIRS.split(":") + [HOME / ".local/share"]:
+            apps_dir = Path(dir_) / "applications"
+            if Path(str(apps_dir)).is_dir():
+                appdirs.append(Path(apps_dir))
+    else:
+        dirs = [
+            "/usr/share/applications",
+            "/usr/local/share/applications",
+            "/var/lib/flatpak/exports/share/applications",
+            HOME / ".local/share/applications",
+        ]
+        for dir_ in dirs:
+            if Path(dir_).is_dir():
+                appdirs.append(Path(dir_))
+
+    for dir_ in appdirs:
+        for desktop in Path(dir_).glob("*.desktop"):
+            for line in desktop.read_text().splitlines():
+                if app_pattern.match(line) and "distrobox enter -n" not in line:
+                    desktop_files.append(desktop)
+                    break
+
+    if not desktop_files:
+        print(f"No desktop files found for {app}")
+        return []
+
+    for desktop in desktop_files:
+        for line in desktop.read_text().splitlines():
+            is_icon = re.search(r"^Icon=(.*)$", line)
+            if is_icon:
+                icon_name = is_icon.group(1)
+                if icon_name.startswith("/"):
+                    icon_path = Path(icon_name)
+                    if icon_path.is_file():
+                        desktop_icons.append(icon_path)
+                else:
+                    for icon_dir in [
+                        Path("/usr/share/icons"),
+                        Path("/usr/local/share/icons"),
+                        HOME / ".local/share/icons",
+                        Path("/usr/share/pixmaps"),
+                        Path("/var/lib/flatpak/exports/share/icons"),
+                    ]:
+                        for size in [
+                            "16x16",
+                            "24x24",
+                            "32x32",
+                            "48x48",
+                            "64x64",
+                            "128x128",
+                            "256x256",
+                            "512x512",
+                        ]:
+                            for ext in [".png", ".svg"]:
+                                candidate = (
+                                    icon_dir
+                                    / "hicolor"
+                                    / size
+                                    / "apps"
+                                    / f"{icon_name}{ext}"
+                                )
+                                if candidate.is_file():
+                                    snt_candidate = re.sub(
+                                        r"/.*icons/", "", str(candidate)
+                                    )
+
+                                    cmd = [
+                                        "host-spawn",
+                                        "podman",
+                                        "cp",
+                                        f"{tag}:{candidate}",
+                                        f"{HOME}/.local/share/icons/{snt_candidate}",
+                                    ]
+                                    if not DRY_RUN:
+                                        subprocess.run(
+                                            cmd,
+                                            check=True,
+                                        )
+                                    else:
+                                        logger.debug(f"[DRY RUN] {' '.join(cmd)}")
+                                    break
+
+    if not desktop_files:
+        print(f"No desktop files found for {app}")
+        return []
+
+    if not DRY_RUN:
+        subprocess.run(
+            ["host-spawn", "mkdir", "-p", HOME / ".local/share/applications"],
+            check=False,
+        )
+
+    for desktop in desktop_files:
+        string = desktop.read_text()
+        lines = []
+
+        for line in string.splitlines():
+            if line.startswith("Exec="):
+                key, exec = line.split("=", 1)
+                exec = f"podman exec {tag} {exec}"
+                lines.append(f"{key}={exec}")
+                continue
+            # just following distrobox logic, sometimes it doesn't
+            # true to original .desktop, probably fine
+            elif line.startswith("StartupWMClass="):
+                desktop_basename = desktop.stem
+                lines.append(
+                    f"StartupWMClass={desktop_basename.removesuffix('.desktop')}"
+                )
+                continue
+            elif line.startswith("Icon="):
+                icon_path = line.split("=", 1)
+                icon_value = icon_path[1]
+                if icon_value.startswith("/"):
+                    lines.append(f"Icon={icon_value}")
+                else:
+                    continue
+            elif line.startswith(("TryExec=", "DBusActivatable=true")):
+                continue
+            lines.append(line)
+
+        out_path = WORKDIR / desktop.name
+        out_path.write_text("\n".join(lines))
+
+        if not DRY_RUN:
+            podman_bridge.cp(
+                f"{tag}:{out_path}", f"{HOME}/.local/share/applications/{desktop.name}"
+            )
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "type", choices=["app", "bin"], help="Type of export: app or bin"
+    )
+    parser.add_argument(
+        "-n", "--name", required=True, help="Name of the app or binary to export"
+    )
+    parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
+    parser.add_argument("tag", help="Tag of the container to export from")
+    args = parser.parse_args()
+
+    if not Path("/run/.containerenv").exists():
+        raise SystemExit("Error: Not inside a container")
+
+    Path(WORKDIR).mkdir(parents=True, exist_ok=True)
+
+    if args.verbose:
+        logging.getLogger().setLevel(logging.DEBUG)
+    if args.type == "app":
+        export_app(args.name, args.tag)
+
+
+if __name__ == "__main__":
+    main()

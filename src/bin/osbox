@@ -9,17 +9,17 @@ import tomlkit
 from pathlib import Path
 
 USER = os.environ.get("USER") or getpass.getuser()
-HOME = os.environ.get("HOME", f"/HOME/{USER}")
+HOME = os.environ.get("HOME", Path().home())
 CONFIG = Path(HOME) / ".config/osbox"
 HOME_CONT = Path(HOME) / ".osboxes"
 
 
 class PodmanBridge:
-    def __init__(self, tag):
+    def __init__(self, tag: str) -> None:
         self.tag = tag
-        self.run_args = []
+        self.run_args: list[str] = []
 
-    def run_default(self):
+    def run_default(self) -> None:
         self.run_args += [
             "-d",
             "--userns=keep-id",
@@ -29,36 +29,56 @@ class PodmanBridge:
             "label=type:container_runtime_t",
         ]
 
-    def add_args(self, *args):
+    def add_args(self, *args: str) -> None:
         self.run_args += list(args)
 
-    def run(self, *extra_args, check=True, stdout=None):
+    def run(
+        self, *extra_args: str, check: bool = True, stdout: int | None = None
+    ) -> None:
         args = ["podman", "run"] + self.run_args + list(extra_args) + [self.tag]
         subprocess.run(args, check=check, stdout=stdout)
 
-    def start(self, *extra_args, check=True, stdout=None):
+    def start(
+        self, *extra_args: str, check: bool = True, stdout: int | None = None
+    ) -> None:
         args = ["podman", "start"] + list(extra_args) + [self.tag]
         subprocess.run(args, check=check, stdout=stdout)
 
-    def enter(self, shell="/bin/bash", extra_args=None, check=True, stdout=None):
+    def enter(
+        self,
+        shell: str = "/bin/bash",
+        extra_args: list[str] | None = None,
+        check: bool = True,
+        stdout: int | None = None,
+    ) -> None:
         extra_args = extra_args or []
         args = ["podman", "exec", "-it"] + extra_args + [self.tag, shell]
         subprocess.run(args, check=check, stdout=stdout)
 
-    def stop(self, *extra_args, check=True, stdout=None):
+    def stop(
+        self, *extra_args: str, check: bool = True, stdout: int | None = None
+    ) -> None:
         args = ["podman", "stop"] + list(extra_args) + [self.tag]
         subprocess.run(args, check=check, stdout=stdout)
 
-    def rm(self, *extra_args, check=True):
+    def rm(self, *extra_args: str, check: bool = True) -> None:
         args = ["podman", "rm"] + list(extra_args) + [self.tag]
         subprocess.run(args, check=check)
 
-    def exec(self, *commands, extra_args=None, check=True):
+    def exec(
+        self, *commands: str, extra_args: list[str] | None = None, check: bool = True
+    ) -> None:
         extra_args = extra_args or []
         args = ["podman", "exec"] + extra_args + [self.tag] + list(commands)
         subprocess.run(args, check=check)
 
-    def cp(self, src, dest, extra_args=None, check=True):
+    def cp(
+        self,
+        src: str,
+        dest: str,
+        extra_args: list[str] | None = None,
+        check: bool = True,
+    ) -> None:
         extra_args = extra_args or []
         args = ["podman", "cp"] + extra_args + [src, dest]
         subprocess.run(args, check=check)
