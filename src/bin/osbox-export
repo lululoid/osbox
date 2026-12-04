@@ -148,9 +148,13 @@ def export_app(app, tag):
                 icon_path = line.split("=", 1)
                 icon_value = icon_path[1]
                 if icon_value.startswith("/"):
-                    lines.append(f"Icon={icon_value}")
-                else:
+                    # TODO: install full path icon to ~/.local/share/osbox/icons then point desktop icon to that place
+                    logger.warning(
+                        f"Icon path {icon_value} is an absolute path, skipping for now"
+                    )
                     continue
+                lines.append(f"Icon={icon_value}")
+                continue
             elif line.startswith(("TryExec=", "DBusActivatable=true")):
                 continue
             lines.append(line)
