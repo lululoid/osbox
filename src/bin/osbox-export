@@ -167,6 +167,14 @@ def export_app(app, tag):
                 f"{tag}:{out_path}",
                 f"{HOME}/.local/share/applications/osbox-{tag}-{desktop.name}",
             )
+            subprocess.run(
+                [
+                    "host-spawn",
+                    "update-desktop-database",
+                    str(HOME / ".local/share/applications"),
+                ],
+                check=True,
+            )
             logger.debug(
                 f"{out_path} exported to {HOME}/.local/share/applications/osbox-{tag}-{desktop.name}"
             )
