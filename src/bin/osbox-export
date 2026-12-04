@@ -131,7 +131,11 @@ def export_app(app, tag):
         lines = []
 
         for line in string.splitlines():
-            if line.startswith("Exec="):
+            if line.startswith("Name="):
+                key, name = line.split("=", 1)
+                lines.append(f"{key}={name} ({tag})")
+                continue
+            elif line.startswith("Exec="):
                 key, exec = line.split("=", 1)
                 exec = f"podman exec {tag} {exec}"
                 lines.append(f"{key}={exec}")
