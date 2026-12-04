@@ -106,14 +106,21 @@ def export_app(app, tag):
                                             check=True,
                                         )
                                     else:
-                                        logger.debug(f"[DRY RUN] {' '.join(cmd)}")
+                                        print(
+                                            f"[DRY RUN] copy {candidate.name} -> {HOME}/.local/share/icons/{snt_candidate}"
+                                        )
                                     break
 
     if not desktop_files:
         print(f"No desktop files found for {app}")
         return []
 
-    if not DRY_RUN:
+    if DRY_RUN:
+        for desktop in desktop_files:
+            print(
+                f"[DRY RUN] copy {desktop} -> {HOME}/.local/share/applications/osbox-{tag}-{desktop.name}"
+            )
+    else:
         subprocess.run(
             ["host-spawn", "mkdir", "-p", HOME / ".local/share/applications"],
             check=False,
@@ -153,7 +160,11 @@ def export_app(app, tag):
 
         if not DRY_RUN:
             podman_bridge.cp(
-                f"{tag}:{out_path}", f"{HOME}/.local/share/applications/{desktop.name}"
+                f"{tag}:{out_path}",
+                f"{HOME}/.local/share/applications/osbox-{tag}-{desktop.name}",
+            )
+            logger.debug(
+                f"{out_path} exported to {HOME}/.local/share/applications/osbox-{tag}-{desktop.name}"
             )
 
 
