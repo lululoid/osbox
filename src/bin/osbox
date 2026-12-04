@@ -203,6 +203,10 @@ def main():
         podman.add_args(*setup_themes())
         podman.add_args(*setup_terminal())
         podman.add_args(*podman_args)
+        podman.run_args += [
+            "-v",
+            f"{HOME}/.local/bin/osbox-export:/usr/local/bin/osbox-export",
+        ]
 
         if not is_cont_alive(tag):
             cust_home = config.get("home", "")
