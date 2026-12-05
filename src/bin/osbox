@@ -6,15 +6,20 @@ import argparse
 import shutil
 import subprocess
 import tomlkit
+import logging
 
 from modules.podman import PodmanBridge
 from pathlib import Path
+from requests import HTTPError
 
 USER = os.environ.get("USER") or getpass.getuser()
 HOME = os.environ.get("HOME", Path().home())
 LOCAL = Path(HOME) / ".local/share/osbox"
 CONFIG = Path(HOME) / ".config/osbox"
 HOME_CONT = Path(HOME) / ".osboxes"
+
+logger = logging.getLogger(Path(__file__).stem)
+logging.basicConfig(level=logging.INFO)
 
 
 def setup_display():
@@ -173,54 +178,64 @@ def setup_host_spawn():
 
     url = "https://api.github.com/repos/1player/host-spawn/releases/latest"
     r = requests.get(url)
-    r.raise_for_status()
-    release = r.json()
-    host_spawn_v = release["tag_name"]
+    try:
+        r.raise_for_status()
+        release = r.json()
+        host_spawn_v = release["tag_name"]
 
-    remote_digest = None
-    down_url = None
-    for asset in release.get("assets", []):
-        if asset.get("name") == asset_name:
-            remote_digest = asset.get("digest")
+        remote_digest = None
+        down_url = None
+        for asset in release.get("assets", []):
+            if asset.get("name") == asset_name:
+                remote_digest = asset.get("digest")
+                down_url = (
+                    f"https://github.com/1player/host-spawn/releases/download/"
+                    f"{host_spawn_v}/{asset_name}"
+                )
+                break
+
+        if down_url is None:
             down_url = (
                 f"https://github.com/1player/host-spawn/releases/download/"
                 f"{host_spawn_v}/{asset_name}"
             )
-            break
 
-    if down_url is None:
-        down_url = (
-            f"https://github.com/1player/host-spawn/releases/download/"
-            f"{host_spawn_v}/{asset_name}"
-        )
+        # Skip download when the local digest matches the remote asset digest
+        local_digest = None
+        if Path(hp_path).is_file():
+            h = hashlib.sha256()
+            with open(hp_path, "rb") as f:
+                for chunk in iter(lambda: f.read(8192), b""):
+                    h.update(chunk)
+            local_digest = h.hexdigest()
 
-    # Skip download when the local digest matches the remote asset digest
-    local_digest = None
-    if Path(hp_path).is_file():
-        h = hashlib.sha256()
-        with open(hp_path, "rb") as f:
-            for chunk in iter(lambda: f.read(8192), b""):
-                h.update(chunk)
-        local_digest = h.hexdigest()
+        if (
+            remote_digest
+            and local_digest
+            and remote_digest.split(":")[-1].strip()
+            and local_digest.strip() == remote_digest.split(":")[-1].strip()
+        ):
+            print("- host-spawn is up to date")
+            Path(hp_path).chmod(0o755)
+            return
 
-    if (
-        remote_digest
-        and local_digest
-        and remote_digest.split(":")[-1].strip()
-        and local_digest.strip() == remote_digest.split(":")[-1].strip()
-    ):
-        print("- host-spawn is up to date")
-        Path(hp_path).chmod(0o755)
-        return
+        print("- Installing host-spawn")
+        r = requests.get(down_url, stream=True, allow_redirects=True)
+        r.raise_for_status()
 
-    print("- Installing host-spawn")
-    r = requests.get(down_url, stream=True, allow_redirects=True)
-    r.raise_for_status()
+        print("- Downloading host-spawn")
+        with open(hp_path, "wb") as f:
+            for chunk in r.iter_content(8192):
+                f.write(chunk)
+    except HTTPError as e:
+        logger.warning(f"- Failed to fetch latest release info: {e}")
+        if Path(hp_path).exists():
+            print("- Using existing host-spawn binary instead.")
+        else:
+            raise RuntimeError(
+                f"host-spawn not found at {hp_path}. Check your network."
+            )
 
-    print("- Downloading host-spawn")
-    with open(hp_path, "wb") as f:
-        for chunk in r.iter_content(8192):
-            f.write(chunk)
     Path(hp_path).chmod(0o755)
 
 
