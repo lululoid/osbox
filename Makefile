@@ -3,9 +3,9 @@ INSTALL_SHARE  := $(HOME)/.local/share/osbox
 INSTALL_CONFIG := $(HOME)/.config/osbox
 BUILD_DIR      := build
 DIST_DIR       := dist
-PYI            := pyinstaller --onefile --clean
+PYI            := pyinstaller --onefile --clean --paths src/
 
-SCRIPTS := osbox-build osbox
+SCRIPTS := osbox-build osbox osbox-export
 
 .PHONY: all install uninstall clean
 
@@ -17,10 +17,10 @@ $(INSTALL_BIN) $(INSTALL_SHARE) $(INSTALL_CONFIG):
 install: $(addprefix $(DIST_DIR)/,$(SCRIPTS))
 	install -d $(INSTALL_BIN) $(INSTALL_SHARE) $(INSTALL_CONFIG)
 	install -m 755 $(addprefix $(DIST_DIR)/,$(SCRIPTS)) -t $(INSTALL_BIN)/
-	cp -r scripts $(INSTALL_SHARE)/
-	cp -r recipes  $(INSTALL_CONFIG)/
+	cp -r src/scripts $(INSTALL_SHARE)/
+	cp -r src/recipes  $(INSTALL_CONFIG)/
 
-$(DIST_DIR)/%: bin/%
+$(DIST_DIR)/%: src/bin/%
 	$(PYI) --name $* --distpath $(DIST_DIR) --workpath $(BUILD_DIR) $<
 
 clean:
