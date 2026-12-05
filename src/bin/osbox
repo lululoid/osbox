@@ -294,7 +294,7 @@ def main():
             else:
                 home_path = Path(HOME_CONT / tag)
             cont_local = Path(home_path) / ".local/share/osboxes"
-            home_init = Path(cont_local) / ".home_init"
+            home_init = Path(home_path) / ".home_init"
             cont_local.mkdir(parents=True, exist_ok=True)
 
             # sync container home to host home on first run
