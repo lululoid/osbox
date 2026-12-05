@@ -11,6 +11,7 @@ from pathlib import Path
 
 USER = os.environ.get("USER") or getpass.getuser()
 HOME = os.environ.get("HOME", Path().home())
+LOCAL = Path(HOME) / ".local/share/osbox"
 CONFIG = Path(HOME) / ".config/osbox"
 HOME_CONT = Path(HOME) / ".osboxes"
 
@@ -163,6 +164,27 @@ def ask_yn(question, default=False):
             return False
 
 
+def setup_host_spawn():
+    hp_path = f"{LOCAL}/host-spawn"
+    print("- Installing host-spawn")
+    import requests
+
+    url = "https://api.github.com/repos/1player/host-spawn/releases/latest"
+    r = requests.get(url)
+    r.raise_for_status()
+    host_spawn_v = r.json()["tag_name"]
+    arch = os.uname().machine
+    down_url = f"https://github.com/1player/host-spawn/releases/download/{host_spawn_v}/host-spawn-{arch}"
+    r = requests.get(down_url, stream=True, allow_redirects=True)
+    r.raise_for_status()
+
+    print("- Downloading host-spawn")
+    with open(hp_path, "wb") as f:
+        for chunk in r.iter_content(8192):
+            f.write(chunk)
+    Path(hp_path).chmod(0o755)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -197,6 +219,7 @@ def main():
             podman.add_args("--rm")
             print("- Auto remove container on stop")
 
+        setup_host_spawn()
         podman.add_args(*setup_display())
         podman.add_args(*setup_graphics())
         podman.add_args(*setup_audio())
@@ -206,6 +229,8 @@ def main():
         podman.run_args += [
             "-v",
             f"{HOME}/.local/bin/osbox-export:/usr/local/bin/osbox-export",
+            "-v",
+            f"{LOCAL}/host-spawn:/usr/local/bin/host-spawn",
         ]
 
         if not is_cont_alive(tag):
