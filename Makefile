@@ -18,6 +18,7 @@ install: $(addprefix $(DIST_DIR)/,$(SCRIPTS))
 	install -d $(INSTALL_BIN) $(INSTALL_SHARE) $(INSTALL_CONFIG)
 	install -m 755 $(addprefix $(DIST_DIR)/,$(SCRIPTS)) -t $(INSTALL_BIN)/
 	cp -r src/scripts $(INSTALL_SHARE)/
+	chmod +x $(INSTALL_SHARE)/scripts/*
 	cp -r src/recipes  $(INSTALL_CONFIG)/
 
 $(DIST_DIR)/%: src/bin/%

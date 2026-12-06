@@ -81,3 +81,21 @@ class PodmanBridge:
         extra_args = extra_args or []
         args = self.prefix + ["podman", "cp"] + extra_args + [src, dest]
         subprocess.run(args, check=check)
+
+    def commit(
+        self,
+        *extra_args: str,
+        target: str | None = None,
+        check: bool = True,
+        stdout: int | None = None,
+    ) -> None:
+        if target is None:
+            target = self.tag
+        args = (
+            self.prefix
+            + ["podman", "commit"]
+            + list(extra_args)
+            + [self.tag]
+            + [target]
+        )
+        subprocess.run(args, check=check, stdout=stdout)

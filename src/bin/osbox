@@ -133,15 +133,14 @@ def is_cont_exists(tag):
 
 
 def is_cont_alive(tag):
-    return (
-        subprocess.run(
-            ["podman", "inspect", "--format", "{{.State.Running}}", tag],
-            capture_output=True,
-            check=False,
-            text=True,
-        ).stdout.strip("\n'")
-        == "true"
-    )
+    stdout = subprocess.run(
+        ["podman", "inspect", "--format", "{{.State.Running}}", tag],
+        capture_output=True,
+        check=False,
+        text=True,
+    ).stdout.strip("\n'")
+    logger.debug(f"Container state for {tag}: {stdout}")
+    return stdout == "true"
 
 
 def is_img_exist(tag):
@@ -253,16 +252,32 @@ def main():
         action="store_true",
         help="Ephemeral mode, automatically remove container on stop.",
     )
+    parser.add_argument(
+        "-u",
+        "--update",
+        action="store_true",
+        help="Update the container image before running.",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enable verbose output",
+    )
 
     args, podman_args = parser.parse_known_args()
     tag = args.tag
     podman = PodmanBridge(tag)
+
+    if args.verbose:
+        logging.getLogger().setLevel(logging.DEBUG)
 
     if args.action == "enter":
         podman.run_default()
         confpath = CONFIG / f"{tag}.toml"
         config = load_config(confpath)
         conf_podargs = config.get("podman_args", [])
+
+        logger.debug("applying podman arguments from %s", confpath)
         for key, value in conf_podargs.items():
             prefix = "--" if len(key) > 2 else "-"
             if isinstance(value, list):
@@ -270,6 +285,9 @@ def main():
                     podman.add_args(f"{prefix}{key}", str(v))
             else:
                 podman.add_args(f"{prefix}{key}", str(value))
+
+        if len(conf_podargs) < 1:
+            logger.debug("no podman_args defined in config for %s", tag)
 
         if args.ephemeral:
             podman.add_args("--rm")
@@ -288,6 +306,12 @@ def main():
             "-v",
             f"{LOCAL}/host-spawn:/usr/local/bin/host-spawn",
         ]
+
+        if args.verbose:
+            for i in range(0, len(podman.run_args), 2):
+                logger.debug(
+                    f"{podman.run_args[i]} {podman.run_args[i + 1] if i + 1 < len(podman.run_args) else ''}"
+                )
 
         if not is_cont_alive(tag):
             cust_home = config.get("home", "")
@@ -311,11 +335,16 @@ def main():
             podman.add_args("-v", f"{home_path}:/home/{USER}:Z")
             print(f"- Mounting {home_path} as /home/{USER}")
 
+        if args.update:
+            print(f"- Updating {tag}... Running with new flags.")
+            podman.commit()
+            podman.rm("-f")
+
         if is_cont_exists(tag):
             print(f"- Container {tag} already exists, entering...")
-            if len(podman_args) > 0 and is_cont_alive(tag):
+            if len(podman_args) > 0 and is_cont_alive(tag) and not args.update:
                 print(
-                    "- Warning: Extra podman arguments are ignored when starting an existing container, stop container first to apply."
+                    "- Warning: Extra podman arguments are ignored when starting an existing container, run with --update flag to update the image first."
                 )
             if not is_cont_alive(tag):
                 podman.start()

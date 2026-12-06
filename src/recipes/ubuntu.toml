@@ -30,6 +30,8 @@ pkgs = [
   "libcanberra-gtk3-module",
   "at-spi2-core",
   "libglib2.0-bin",
+  "neovim",
+  "xdg-utils",
 ]
 dev_pkgs = ["build-essential", "python3", "python3-pip", "golang-go"]
 
