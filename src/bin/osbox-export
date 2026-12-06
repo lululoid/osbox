@@ -186,7 +186,7 @@ def export_app(app, tag):
 
 def list_apps():
     appdirs = []
-    desktop_files = []
+    entries = []
     osbox_pattern = r"^osbox-.*.desktop"
 
     if XDG_DATA_DIRS is not None:
@@ -207,13 +207,24 @@ def list_apps():
 
     for dir_ in appdirs:
         for desktop in Path(dir_).glob("*.desktop"):
-            if re.match(osbox_pattern, desktop.name):
-                desktop_files.append(str(desktop))
+            if not re.match(osbox_pattern, desktop.name):
+                continue
+            name = desktop.stem
+            try:
+                for line in desktop.read_text().splitlines():
+                    if line.startswith("Name="):
+                        name = line.split("=", 1)[1]
+                        break
+            except (OSError, UnicodeDecodeError):
+                pass
+            entries.append((name, str(desktop)))
 
-    if not desktop_files:
+    if not entries:
         print("No app is exported.")
         return []
-    print("\n".join(desktop_files))
+    width = max(len(name) for name, _ in entries)
+    for name, path in entries:
+        print(f"{name:<{width}} | {path}")
 
 
 def main():
