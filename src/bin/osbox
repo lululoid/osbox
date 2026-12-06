@@ -313,7 +313,7 @@ def main():
 
         if is_cont_exists(tag):
             print(f"- Container {tag} already exists, entering...")
-            if len(podman_args) > 0:
+            if len(podman_args) > 0 and is_cont_alive(tag):
                 print(
                     "- Warning: Extra podman arguments are ignored when starting an existing container, stop container first to apply."
                 )
@@ -325,8 +325,16 @@ def main():
         podman.run()
         podman.enter(check=False)
 
-    elif args.action == "stop":
+    elif args.action == "start":
         if is_cont_exists(tag):
+            if is_cont_alive(tag):
+                print(f"- Container {tag} is already running.")
+            else:
+                podman.start()
+                print(f"- Container {tag} started.")
+        else:
+            print(f"- Container {tag} does not exist.")
+
     elif args.action == "stop":
         if is_cont_exists(tag) and is_cont_alive(tag):
             stop = ask_yn(f"Stop container '{tag}'?", False)
