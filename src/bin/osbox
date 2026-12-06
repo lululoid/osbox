@@ -240,7 +240,7 @@ def setup_host_spawn():
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument(
         "action",
         choices=["enter", "start", "stop", "rm", "rmi"],
@@ -248,7 +248,7 @@ def main():
     )
     parser.add_argument("tag", help="Container name")
     parser.add_argument(
-        "-e",
+        "-eph",
         "--ephemeral",
         action="store_true",
         help="Ephemeral mode, automatically remove container on stop.",
