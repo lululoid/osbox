@@ -181,7 +181,7 @@ def export_app(app, tag):
                 check=True,
             )
             logger.debug(
-                f"{out_path} exported to {HOME}/.local/share/applications/osbox-{tag}-{desktop.name}"
+                f"{desktop} exported to {HOME}/.local/share/applications/osbox-{tag}-{desktop.name}"
             )
 
 
