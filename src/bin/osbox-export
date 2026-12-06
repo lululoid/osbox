@@ -49,57 +49,23 @@ def export_app(app, tag):
                     if icon_path.is_file():
                         desktop_icons.append(icon_path)
                 else:
-                    for icon_dir in [
-                        Path("/usr/share/icons"),
-                        Path("/usr/local/share/icons"),
-                        HOME / ".local/share/icons",
-                        Path("/usr/share/pixmaps"),
-                        Path("/var/lib/flatpak/exports/share/icons"),
-                    ]:
-                        for size in [
-                            "16x16",
-                            "24x24",
-                            "32x32",
-                            "48x48",
-                            "64x64",
-                            "128x128",
-                            "256x256",
-                            "512x512",
-                        ]:
-                            for ext in [".png", ".svg"]:
-                                candidate = (
-                                    icon_dir
-                                    / "hicolor"
-                                    / size
-                                    / "apps"
-                                    / f"{icon_name}{ext}"
-                                )
-                                if candidate.is_file():
-                                    snt_candidate = re.sub(
-                                        r"/.*icons/", "", str(candidate)
-                                    )
-
-                                    cmd = [
-                                        "host-spawn",
-                                        "podman",
-                                        "cp",
-                                        f"{tag}:{candidate}",
-                                        f"{HOME}/.local/share/icons/{snt_candidate}",
-                                    ]
-                                    if not DRY_RUN:
-                                        subprocess.run(
-                                            cmd,
-                                            check=True,
-                                        )
-                                    else:
-                                        print(
-                                            f"[DRY RUN] copy {candidate.name} -> {HOME}/.local/share/icons/{snt_candidate}"
-                                        )
-                                    break
-
-    if not desktop_files:
-        print(f"No desktop files found for {app}")
-        return []
+                    candidate = find_icon(icon_name)
+                    if candidate is None:
+                        continue
+                    snt_candidate = re.sub(r"/.*icons/", "", str(candidate))
+                    cmd = [
+                        "host-spawn",
+                        "podman",
+                        "cp",
+                        f"{tag}:{candidate}",
+                        f"{HOME}/.local/share/icons/{snt_candidate}",
+                    ]
+                    if not DRY_RUN:
+                        subprocess.run(cmd, check=True)
+                    else:
+                        print(
+                            f"[DRY RUN] copy {candidate.name} -> {HOME}/.local/share/icons/{snt_candidate}"
+                        )
 
     if DRY_RUN:
         for desktop in desktop_files:
@@ -191,45 +157,69 @@ def get_appdirs():
     return appdirs
 
 
-def get_expapps(tag="", app=""):
-    app_pattern = re.compile(rf"^Exec=.*{app}.*|^Name=.*{app}.*", re.IGNORECASE)
-    appdirs = get_appdirs()
-    entries = []
-    osbox_pattern = rf"^osbox-{tag}.*.desktop"
+def find_icon(icon_name):
+    icon_dirs = [
+        Path("/usr/share/icons"),
+        Path("/usr/local/share/icons"),
+        HOME / ".local/share/icons",
+        Path("/usr/share/pixmaps"),
+        Path("/var/lib/flatpak/exports/share/icons"),
+    ]
+    sizes = [
+        "16x16",
+        "24x24",
+        "32x32",
+        "48x48",
+        "64x64",
+        "128x128",
+        "256x256",
+        "512x512",
+    ]
+    for icon_dir in icon_dirs:
+        for size in sizes:
+            for ext in (".png", ".svg"):
+                candidate = (
+                    icon_dir / "hicolor" / size / "apps" / f"{icon_name}{ext}"
+                )
+                if candidate.is_file():
+                    return candidate
+    return None
 
-    for dir_ in appdirs:
+
+def iter_osbox_desktops(tag=""):
+    osbox_pattern = rf"^osbox-{tag}.*.desktop"
+    for dir_ in get_appdirs():
         for desktop in Path(dir_).glob("*.desktop"):
             if re.match(osbox_pattern, desktop.name):
-                if app:
-                    for line in desktop.read_text().splitlines():
-                        if app_pattern.match(line):
-                            entries.append(str(desktop))
-                            break
-                    continue
-                entries.append(str(desktop))
-                continue
+                yield desktop
 
+
+def get_expapps(tag="", app=""):
+    app_pattern = re.compile(rf"^Exec=.*{app}.*|^Name=.*{app}.*", re.IGNORECASE)
+    entries = []
+    for desktop in iter_osbox_desktops(tag):
+        if app:
+            for line in desktop.read_text().splitlines():
+                if app_pattern.match(line):
+                    entries.append(str(desktop))
+                    break
+            continue
+        entries.append(str(desktop))
     return entries
 
 
 def list_apps(tag=""):
-    appdirs = get_appdirs()
     entries = []
-    osbox_pattern = rf"^osbox-{tag}.*.desktop"
-
-    for dir_ in appdirs:
-        for desktop in Path(dir_).glob("*.desktop"):
-            if not re.match(osbox_pattern, desktop.name):
-                continue
-            name = desktop.stem
-            try:
-                for line in desktop.read_text().splitlines():
-                    if line.startswith("Name="):
-                        name = line.split("=", 1)[1]
-                        break
-            except (OSError, UnicodeDecodeError):
-                pass
-            entries.append((name, str(desktop)))
+    for desktop in iter_osbox_desktops(tag):
+        name = desktop.stem
+        try:
+            for line in desktop.read_text().splitlines():
+                if line.startswith("Name="):
+                    name = line.split("=", 1)[1]
+                    break
+        except (OSError, UnicodeDecodeError):
+            pass
+        entries.append((name, str(desktop)))
 
     if not entries:
         if tag:
@@ -245,7 +235,7 @@ def list_apps(tag=""):
 def rm_app(entries):
     for entry in entries:
         if not DRY_RUN:
-            subprocess.run(["rm", entry], check=True)
+            Path(entry).unlink()
             print(f"Removed {entry}")
         else:
             print(f"[DRY RUN] rm {entry}")
