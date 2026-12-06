@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import logging
+import sys
 from modules.podman import PodmanBridge
 
 from pathlib import Path
@@ -184,10 +185,10 @@ def export_app(app, tag):
             )
 
 
-def list_apps():
+def list_apps(tag=""):
     appdirs = []
     entries = []
-    osbox_pattern = r"^osbox-.*.desktop"
+    osbox_pattern = rf"^osbox-{tag}.*.desktop"
 
     if XDG_DATA_DIRS is not None:
         for dir_ in XDG_DATA_DIRS.split(":") + [HOME / ".local/share"]:
@@ -220,8 +221,11 @@ def list_apps():
             entries.append((name, str(desktop)))
 
     if not entries:
-        print("No app is exported.")
-        return []
+        if tag:
+            print(f"No apps are exported from {tag}.")
+        else:
+            print("No apps are exported.")
+        return
     width = max(len(name) for name, _ in entries)
     for name, path in entries:
         print(f"{name:<{width}} | {path}")
@@ -248,12 +252,11 @@ def main():
     )
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
     parser.add_argument("tag", nargs="?", help="Name of the container to export from")
-    args = parser.parse_args()
 
+    args = parser.parse_args()
     in_container = Path("/run/.containerenv").exists()
 
     Path(WORKDIR).mkdir(parents=True, exist_ok=True)
-
     if args.verbose:
         logging.getLogger().setLevel(logging.DEBUG)
     if args.dry_run:
@@ -261,7 +264,14 @@ def main():
         DRY_RUN = True
     if args.type == "app":
         if args.list:
-            list_apps()
+            tag = args.tag if args.tag else ""
+            if not in_container:
+                list_apps(tag)
+            else:
+                subprocess.run(
+                    ["host-spawn", f"{HOME}/.local/bin/osbox-export"] + sys.argv[1:],
+                    check=True,
+                )
         elif args.name:
             if in_container:
                 export_app(args.name, args.tag)
