@@ -234,10 +234,8 @@ def list_apps(tag=""):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "type", choices=["app", "bin"], help="Type of export: app or bin"
-    )
-    parser.add_argument(
-        "list",
+        "--list",
+        action="store_true",
         help="List available apps or binaries",
     )
     parser.add_argument("-n", "--name", help="Name of the app or binary to export")
@@ -262,21 +260,20 @@ def main():
     if args.dry_run:
         global DRY_RUN
         DRY_RUN = True
-    if args.type == "app":
-        if args.list:
-            tag = args.tag if args.tag else ""
-            if not in_container:
-                list_apps(tag)
-            else:
-                subprocess.run(
-                    ["host-spawn", f"{HOME}/.local/bin/osbox-export"] + sys.argv[1:],
-                    check=True,
-                )
-        elif args.name:
-            if in_container:
-                export_app(args.name, args.tag)
-            else:
-                raise SystemExit("Error: Not inside a container")
+    if args.list:
+        tag = args.tag if args.tag else ""
+        if not in_container:
+            list_apps(tag)
+        else:
+            subprocess.run(
+                ["host-spawn", f"{HOME}/.local/bin/osbox-export"] + sys.argv[1:],
+                check=True,
+            )
+    elif args.name:
+        if in_container:
+            export_app(args.name, args.tag)
+        else:
+            raise SystemExit("Error: Not inside a container")
 
 
 if __name__ == "__main__":
