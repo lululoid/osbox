@@ -165,8 +165,8 @@ def export_app(app, tag):
                 ],
                 check=True,
             )
-            logger.debug(
-                f"{desktop} exported to {HOME}/.local/share/applications/osbox-{tag}-{desktop.name}"
+            print(
+                f"{desktop.name} exported to {HOME}/.local/share/applications/osbox-{tag}-{desktop.name}"
             )
 
 
@@ -245,8 +245,8 @@ def list_apps(tag=""):
 def rm_app(entries):
     for entry in entries:
         if not DRY_RUN:
-            subprocess.run(["host-spawn", "rm", entry], check=True)
-            logger.debug(f"Removed {entry}")
+            subprocess.run(["rm", entry], check=True)
+            print(f"Removed {entry}")
         else:
             print(f"[DRY RUN] rm {entry}")
 
@@ -290,10 +290,16 @@ def main():
                 check=True,
             )
     elif args.name:
-        if args.remove:
+        # TODO: code traversal between environment sucks use database then
+        # mount it on osbox enter instead, so export works anywhere
+        if args.remove and not in_container:
             exapps = get_expapps(tag=args.tag or "", app=args.name)
             rm_app(exapps)
-        elif in_container:
+            return
+        elif args.remove and in_container:
+            raise SystemExit("Error: --remove can only be used outside a container")
+
+        if in_container:
             export_app(args.name, args.tag)
         else:
             raise SystemExit("Error: Not inside a container")
