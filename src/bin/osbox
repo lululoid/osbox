@@ -94,6 +94,7 @@ def setup_themes():
         f"{HOME}/.themes:/home/sonia/.themes:Z,ro",
         f"{HOME}/.icons:/home/sonia/.icons:Z,ro",
         f"{HOME}/.local/share/icons:/home/{USER}/.local/share/icons:Z,ro",
+        f"{HOME}/.local/share/fonts:/home/{USER}/.local/share/fonts:Z,ro",
     )
 
     for path_spec in theming_paths:
@@ -276,6 +277,7 @@ def main():
         confpath = CONFIG / f"{tag}.toml"
         config = load_config(confpath)
         conf_podargs = config.get("podman_args", [])
+        shell = config.get("shell", "/bin/bash")
 
         logger.debug("applying podman arguments from %s", confpath)
         for key, value in conf_podargs.items():
@@ -349,11 +351,11 @@ def main():
                 )
             if not is_cont_alive(tag):
                 podman.start()
-            podman.enter(check=False)
+            podman.enter(shell=shell, check=False)
             return
 
         podman.run()
-        podman.enter(check=False)
+        podman.enter(shell=shell, check=False)
 
     elif args.action == "start":
         if is_cont_exists(tag):
