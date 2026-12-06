@@ -11,13 +11,13 @@ from pathlib import Path
 HOME = Path.home()
 DRY_RUN = False
 WORKDIR = Path("/tmp/osbox")
+XDG_DATA_DIRS = os.environ.get("XDG_DATA_DIRS")
 
 logger = logging.getLogger(Path(__file__).stem)
 logging.basicConfig(level=logging.INFO)
 
 
 def export_app(app, tag):
-    XDG_DATA_DIRS = os.environ.get("XDG_DATA_DIRS")
     appdirs = []
     app_pattern = re.compile(rf"^Exec=.*{app}.*|^Name=.*{app}.*", re.IGNORECASE)
     desktop_files = []
@@ -184,23 +184,62 @@ def export_app(app, tag):
             )
 
 
+def list_apps():
+    appdirs = []
+    desktop_files = []
+    osbox_pattern = r"^osbox-.*.desktop"
+
+    if XDG_DATA_DIRS is not None:
+        for dir_ in XDG_DATA_DIRS.split(":") + [HOME / ".local/share"]:
+            apps_dir = Path(dir_) / "applications"
+            if Path(str(apps_dir)).is_dir():
+                appdirs.append(Path(apps_dir))
+    else:
+        dirs = [
+            "/usr/share/applications",
+            "/usr/local/share/applications",
+            "/var/lib/flatpak/exports/share/applications",
+            HOME / ".local/share/applications",
+        ]
+        for dir_ in dirs:
+            if Path(dir_).is_dir():
+                appdirs.append(Path(dir_))
+
+    for dir_ in appdirs:
+        for desktop in Path(dir_).glob("*.desktop"):
+            if re.match(osbox_pattern, desktop.name):
+                desktop_files.append(str(desktop))
+
+    if not desktop_files:
+        print("No app is exported.")
+        return []
+    print("\n".join(desktop_files))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "type", choices=["app", "bin"], help="Type of export: app or bin"
     )
     parser.add_argument(
-        "-n", "--name", required=True, help="Name of the app or binary to export"
+        "list",
+        help="List available apps or binaries",
     )
+    parser.add_argument("-n", "--name", help="Name of the app or binary to export")
     parser.add_argument(
         "-dr", "--dry-run", action="store_true", help="Enable dry run mode"
     )
+    parser.add_argument(
+        "-rm",
+        "--remove",
+        action="store_true",
+        help="Remove existing exports before creating new ones",
+    )
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
-    parser.add_argument("tag", help="Tag of the container to export from")
+    parser.add_argument("tag", nargs="?", help="Name of the container to export from")
     args = parser.parse_args()
 
-    if not Path("/run/.containerenv").exists():
-        raise SystemExit("Error: Not inside a container")
+    in_container = Path("/run/.containerenv").exists()
 
     Path(WORKDIR).mkdir(parents=True, exist_ok=True)
 
@@ -210,7 +249,13 @@ def main():
         global DRY_RUN
         DRY_RUN = True
     if args.type == "app":
-        export_app(args.name, args.tag)
+        if args.list:
+            list_apps()
+        elif args.name:
+            if in_container:
+                export_app(args.name, args.tag)
+            else:
+                raise SystemExit("Error: Not inside a container")
 
 
 if __name__ == "__main__":
