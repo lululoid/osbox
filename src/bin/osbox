@@ -242,7 +242,9 @@ def setup_host_spawn():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "action", choices=["enter", "stop", "rm", "rmi"], help="Action to perform"
+        "action",
+        choices=["enter", "start", "stop", "rm", "rmi"],
+        help="Action to perform",
     )
     parser.add_argument("tag", help="Container name")
     parser.add_argument(
@@ -325,10 +327,12 @@ def main():
 
     elif args.action == "stop":
         if is_cont_exists(tag):
+    elif args.action == "stop":
+        if is_cont_exists(tag) and is_cont_alive(tag):
             stop = ask_yn(f"Stop container '{tag}'?", False)
             if stop:
                 podman.stop("-t", "0")
-        elif not is_cont_alive(tag) and is_cont_exists(tag):
+        elif is_cont_exists(tag):
             print(f"- Container {tag} already stopped.")
         else:
             print(f"- Container {tag} does not exist.")
