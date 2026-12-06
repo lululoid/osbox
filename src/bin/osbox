@@ -338,6 +338,7 @@ def main():
         if args.update:
             print(f"- Updating {tag}... Running with new flags.")
             podman.commit()
+            podman.stop("-t", "0", stdout=subprocess.DEVNULL)
             podman.rm("-f")
 
         if is_cont_exists(tag):
