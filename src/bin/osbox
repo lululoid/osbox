@@ -360,42 +360,38 @@ def main():
         podman.run()
         podman.enter(shell=shell, check=False)
 
-    elif args.action == "start":
-        if is_cont_exists(tag):
-            if is_cont_alive(tag):
-                print(f"- Container {tag} is already running.")
-            else:
+    if is_cont_exists(tag):
+        if is_cont_alive(tag):
+            if args.action == "start":
                 podman.start()
                 print(f"- Container {tag} started.")
-        else:
-            print(f"- Container {tag} does not exist.")
 
-    elif args.action == "stop":
-        if is_cont_exists(tag) and is_cont_alive(tag):
-            stop = ask_yn(f"Stop container '{tag}'?", False)
-            if stop:
-                podman.stop("-t", "0")
-        elif is_cont_exists(tag):
-            print(f"- Container {tag} already stopped.")
+            elif args.action == "stop":
+                stop = ask_yn(f"Stop container '{tag}'?", False)
+                if stop:
+                    podman.stop("-t", "0")
         else:
-            print(f"- Container {tag} does not exist.")
+            if args.action == "start":
+                print(f"- Container {tag} is already running.")
+            elif args.action == "stop":
+                print(f"- Container {tag} already stopped.")
 
-    elif args.action == "rm":
-        if is_cont_exists(tag):
+        if args.action == "rm":
             rm = ask_yn(f"Remove container '{tag}'?", False)
             if rm:
                 podman.rm("-f")
-        else:
-            print(f"- Container {tag} does not exist.")
+    else:
+        print(f"- Container {tag} does not exist.")
+        raise SystemExit(1)
 
-    elif args.action == "rmi":
-        if is_img_exist(tag):
+    if is_img_exist(tag):
+        if args.action == "rmi":
             rmi = ask_yn(f"Remove image '{tag}'?", False)
             if rmi:
                 subprocess.run(["podman", "rmi", "-f", tag], check=True)
                 shutil.rmtree(str(CONFIG / f"{tag}.toml"), ignore_errors=True)
-        else:
-            print(f"- Image {tag} does not exist.")
+    else:
+        print(f"- Image {tag} does not exist.")
 
 
 if __name__ == "__main__":
