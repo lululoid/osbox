@@ -246,8 +246,8 @@ def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument(
         "action",
-        choices=["enter", "start", "stop", "rm", "rmi"],
-        help="Action to perform",
+        choices=["enter", "start", "stop", "exec", "rm", "rmi"],
+        help="Action to perform. Syntax follows podman, check podman help for details.",
     )
     parser.add_argument("tag", help="Container name")
     parser.add_argument(
@@ -355,7 +355,7 @@ def main():
             if not is_cont_alive(tag):
                 podman.start()
             podman.enter(shell=shell, check=False)
-            return
+            return  # It continues executing when exit without this
 
         podman.run()
         podman.enter(shell=shell, check=False)
@@ -375,11 +375,13 @@ def main():
                 print(f"- Container {tag} is already running.")
             elif args.action == "stop":
                 print(f"- Container {tag} already stopped.")
+            return
 
         if args.action == "rm":
             rm = ask_yn(f"Remove container '{tag}'?", False)
             if rm:
                 podman.rm("-f")
+            return
     else:
         print(f"- Container {tag} does not exist.")
         raise SystemExit(1)
