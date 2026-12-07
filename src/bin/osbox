@@ -279,7 +279,7 @@ def main():
         podman.run_default()
         confpath = CONFIG / f"{tag}.toml"
         config = load_config(confpath)
-        conf_podargs = config.get("xargs", [])
+        conf_podargs = config.get("podman_args", [])
         shell = config.get("shell", "/bin/bash")
 
         logger.debug("applying podman arguments from %s", confpath)
@@ -288,7 +288,7 @@ def main():
                 prefix = "--" if len(key) > 2 else "-"
                 if isinstance(value, list):
                     for v in value:
-                        podman.add_args(f"{prefix}{key}", str(v))
+                        podman.add_args(f"{prefix}{key}", f"{v}:Z")
                 else:
                     podman.add_args(f"{prefix}{key}", str(value))
         else:
