@@ -345,10 +345,13 @@ def main():
             print(f"- Mounting {home_path} as /home/{USER}")
 
         if args.update:
-            print(f"- Updating {tag}... Running with new flags.")
-            podman.commit()
-            podman.stop("-t", "0", stdout=subprocess.DEVNULL)
-            podman.rm("-f")
+            is_update = ask_yn(f"Container will be stopped. Update {tag} image?")
+            if is_update:
+                print(f"- Committing {tag} image...")
+                podman.commit()
+                podman.stop("-t", "0", stdout=subprocess.DEVNULL)
+                podman.rm("-f")
+                print("Running with new flags...")
 
         if is_cont_exists(tag):
             print(f"- Container {tag} already exists, entering...")

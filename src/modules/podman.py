@@ -44,6 +44,7 @@ class PodmanBridge:
     ) -> None:
         args = self.prefix + ["podman", "start"] + list(extra_args) + [self.tag]
         subprocess.run(args, check=check, stdout=stdout)
+        print(f"- Container {self.tag} started.")
 
     def enter(
         self,
