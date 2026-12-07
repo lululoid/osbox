@@ -283,13 +283,17 @@ def main():
         shell = config.get("shell", "/bin/bash")
 
         logger.debug("applying podman arguments from %s", confpath)
-        for key, value in conf_podargs.items():
-            prefix = "--" if len(key) > 2 else "-"
-            if isinstance(value, list):
-                for v in value:
-                    podman.add_args(f"{prefix}{key}", str(v))
-            else:
-                podman.add_args(f"{prefix}{key}", str(value))
+        if isinstance(conf_podargs, dict):
+            for key, value in conf_podargs.items():
+                prefix = "--" if len(key) > 2 else "-"
+                if isinstance(value, list):
+                    for v in value:
+                        podman.add_args(f"{prefix}{key}", str(v))
+                else:
+                    podman.add_args(f"{prefix}{key}", str(value))
+        else:
+            for arg in conf_podargs:
+                podman.add_args(str(arg))
 
         if len(conf_podargs) < 1:
             logger.debug("no xargs defined in config for %s", tag)
