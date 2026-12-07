@@ -13,6 +13,7 @@ HOME = Path.home()
 DRY_RUN = False
 WORKDIR = Path("/tmp/osbox")
 XDG_DATA_DIRS = os.environ.get("XDG_DATA_DIRS")
+LOCALBIN = HOME / ".local/bin"
 
 logger = logging.getLogger(Path(__file__).stem)
 logging.basicConfig(level=logging.INFO)
@@ -89,7 +90,7 @@ def export_app(app, tag):
                 continue
             elif line.startswith("Exec="):
                 key, exec = line.split("=", 1)
-                exec = f"osbox exec {tag} {exec}"
+                exec = f"{LOCALBIN}/osbox exec {tag} {exec}"
                 lines.append(f"{key}={exec}")
                 continue
             # just following distrobox logic, sometimes it doesn't
@@ -274,7 +275,7 @@ def main():
             list_apps(tag)
         else:
             subprocess.run(
-                ["host-spawn", f"{HOME}/.local/bin/osbox-export"] + sys.argv[1:],
+                ["host-spawn", f"{LOCALBIN}/osbox-export"] + sys.argv[1:],
                 check=True,
             )
     elif args.name:
