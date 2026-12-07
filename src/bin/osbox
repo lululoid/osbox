@@ -268,7 +268,7 @@ def main():
         help="Enable verbose output",
     )
 
-    args, podman_args = parser.parse_known_args()
+    args, xargs = parser.parse_known_args()
     tag = args.tag
     podman = PodmanBridge(tag)
 
@@ -279,7 +279,7 @@ def main():
         podman.run_default()
         confpath = CONFIG / f"{tag}.toml"
         config = load_config(confpath)
-        conf_podargs = config.get("podman_args", [])
+        conf_podargs = config.get("xargs", [])
         shell = config.get("shell", "/bin/bash")
 
         logger.debug("applying podman arguments from %s", confpath)
@@ -292,7 +292,7 @@ def main():
                 podman.add_args(f"{prefix}{key}", str(value))
 
         if len(conf_podargs) < 1:
-            logger.debug("no podman_args defined in config for %s", tag)
+            logger.debug("no xargs defined in config for %s", tag)
 
         if args.ephemeral:
             podman.add_args("--rm")
@@ -304,7 +304,7 @@ def main():
         podman.add_args(*setup_audio())
         podman.add_args(*setup_themes())
         podman.add_args(*setup_terminal())
-        podman.add_args(*podman_args)
+        podman.add_args(*xargs)
         podman.run_args += [
             "-v",
             f"{HOME}/.local/bin/osbox-export:/usr/local/bin/osbox-export",
@@ -348,7 +348,7 @@ def main():
 
         if is_cont_exists(tag):
             print(f"- Container {tag} already exists, entering...")
-            if len(podman_args) > 0 and is_cont_alive(tag) and not args.update:
+            if len(xargs) > 0 and is_cont_alive(tag) and not args.update:
                 print(
                     "- Warning: Extra podman arguments are ignored when starting an existing container, run with --update flag to update the image first."
                 )
@@ -364,17 +364,20 @@ def main():
         if is_cont_alive(tag):
             if args.action == "start":
                 podman.start()
-                print(f"- Container {tag} started.")
-
             elif args.action == "stop":
                 stop = ask_yn(f"Stop container '{tag}'?", False)
                 if stop:
                     podman.stop("-t", "0")
+            elif args.action == "exec":
+                podman.exec(*xargs)
         else:
             if args.action == "start":
                 print(f"- Container {tag} is already running.")
             elif args.action == "stop":
                 print(f"- Container {tag} already stopped.")
+            elif args.action == "exec" and xargs:
+                podman.start()
+                podman.exec(*xargs)
             return
 
         if args.action == "rm":
