@@ -345,7 +345,11 @@ def main():
             print(f"- Mounting {home_path} as /home/{USER}")
 
         if args.update:
-            is_update = ask_yn(f"Container will be stopped. Update {tag} image?")
+            is_update = (
+                ask_yn(f"Container will be stopped. Update {tag} image?")
+                if is_cont_alive(tag)
+                else True
+            )
             if is_update:
                 print(f"- Committing {tag} image...")
                 podman.commit()
