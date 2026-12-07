@@ -1,5 +1,9 @@
 from pathlib import Path
 import subprocess
+import logging
+
+logger = logging.getLogger(Path(__file__).stem)
+logging.basicConfig(level=logging.INFO)
 
 
 class PodmanBridge:
@@ -99,3 +103,33 @@ class PodmanBridge:
             + [target]
         )
         subprocess.run(args, check=check, stdout=stdout)
+
+    def is_cont_exists(self):
+        return (
+            subprocess.run(
+                ["podman", "container", "exists", self.tag],
+                capture_output=True,
+                check=False,
+            ).returncode
+            == 0
+        )
+
+    def is_cont_alive(self):
+        stdout = subprocess.run(
+            ["podman", "inspect", "--format", "{{.State.Running}}", self.tag],
+            capture_output=True,
+            check=False,
+            text=True,
+        ).stdout.strip("\n'")
+        logger.debug(f"Container state for {self.tag}: {stdout}")
+        return stdout == "true"
+
+    def is_img_exist(self):
+        return (
+            subprocess.run(
+                ["podman", "image", "exists", self.tag],
+                capture_output=True,
+                check=False,
+            ).returncode
+            == 0
+        )

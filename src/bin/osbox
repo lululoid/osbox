@@ -10,7 +10,6 @@ import logging
 
 from modules.podman import PodmanBridge
 from pathlib import Path
-from requests import HTTPError
 
 USER = os.environ.get("USER") or getpass.getuser()
 HOME = os.environ.get("HOME", Path().home())
@@ -20,6 +19,9 @@ HOME_CONT = Path(HOME) / ".osboxes"
 
 logger = logging.getLogger(Path(__file__).stem)
 logging.basicConfig(level=logging.INFO)
+
+# TODO: implement PodArgsMgmt class
+# handle volume permission (Z:ro) for relevant distros
 
 
 def setup_display():
@@ -170,11 +172,20 @@ def ask_yn(question, default=False):
             return False
 
 
+def compute_file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(8192), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def setup_host_spawn():
     hp_path = f"{LOCAL}/host-spawn"
     arch = os.uname().machine
     asset_name = f"host-spawn-{arch}"
     import requests
+    from requests import HTTPError
 
     url = "https://api.github.com/repos/1player/host-spawn/releases/latest"
     r = requests.get(url)
@@ -203,18 +214,10 @@ def setup_host_spawn():
         # Skip download when the local digest matches the remote asset digest
         local_digest = None
         if Path(hp_path).is_file():
-            h = hashlib.sha256()
-            with open(hp_path, "rb") as f:
-                for chunk in iter(lambda: f.read(8192), b""):
-                    h.update(chunk)
-            local_digest = h.hexdigest()
+            local_digest = compute_file_sha256(hp_path)
 
-        if (
-            remote_digest
-            and local_digest
-            and remote_digest.split(":")[-1].strip()
-            and local_digest.strip() == remote_digest.split(":")[-1].strip()
-        ):
+        remote_hash = remote_digest.split(":")[-1].strip() if remote_digest else ""
+        if remote_hash and local_digest and local_digest.strip() == remote_hash:
             print("- host-spawn is up to date")
             Path(hp_path).chmod(0o755)
             return
@@ -311,9 +314,9 @@ def main():
 
         if args.verbose:
             for i in range(0, len(podman.run_args), 2):
-                logger.debug(
-                    f"{podman.run_args[i]} {podman.run_args[i + 1] if i + 1 < len(podman.run_args) else ''}"
-                )
+                flag = podman.run_args[i]
+                value = podman.run_args[i + 1] if i + 1 < len(podman.run_args) else ""
+                logger.debug(f"{flag} {value}")
 
         if not is_cont_alive(tag):
             cust_home = config.get("home", "")
